@@ -81,11 +81,10 @@ export default function SetupWizard({onComplete}: Props) {
 		case 'test':
 			return (
 				<TestConnection
-					target={{
-						host: config.vm.host,
-						username: config.vm.username,
-						privateKeyPath: keyPath,
-					}}
+					// `config` is the render-time snapshot; splice in the key path the
+					// student just chose so the VM probe uses it (persist() saved it to
+					// disk, but this in-memory copy is stale).
+					config={{...config, vm: {...config.vm, privateKeyPath: keyPath}}}
 					onNext={() => setStep('done')}
 				/>
 			);
