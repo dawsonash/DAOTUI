@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
-import Spinner from 'ink-spinner';
+import {AnnounceOnce, useIsScreenReaderEnabled, Working} from '../../components/a11y.js';
 import {
 	runPrereqChecks,
 	requiredChecksPass,
@@ -14,6 +14,7 @@ type Props = {
 export default function Prereqs({onNext}: Props) {
 	const [checks, setChecks] = useState<PrereqCheck[] | undefined>();
 	const [loading, setLoading] = useState(true);
+	const screenReader = useIsScreenReaderEnabled();
 
 	async function check() {
 		setLoading(true);
@@ -35,26 +36,41 @@ export default function Prereqs({onNext}: Props) {
 
 	return (
 		<Box flexDirection="column" borderStyle="round" padding={1}>
-			<Text bold>Checking prerequisites</Text>
+			<AnnounceOnce>
+				<Text bold>Checking prerequisites</Text>
+			</AnnounceOnce>
 			<Box marginTop={1} flexDirection="column">
 				{loading || !checks ? (
-					<Text>
-						<Spinner type="dots" /> Running checks…
-					</Text>
+					<Working label="Running checks…" />
 				) : (
-					checks.map(c => (
-						<Box key={c.name} flexDirection="column">
-							<Text>
-								<Text color={c.ok ? 'green' : c.required ? 'red' : 'yellow'}>
-									{c.ok ? '✓' : c.required ? '✗' : '!'}
-								</Text>{' '}
-								{c.label}
-							</Text>
-							{!c.ok && c.hint ? (
-								<Text dimColor>    {c.hint}</Text>
-							) : null}
-						</Box>
-					))
+					checks.map(c => {
+						// Screen readers: the ✓/✗/! glyph carries the pass/fail meaning, so
+						// replace it with a spoken word rather than hiding it.
+						if (screenReader) {
+							const word = c.ok ? 'pass' : c.required ? 'FAIL' : 'warning';
+							return (
+								<Box key={c.name} flexDirection="column">
+									<Text>
+										{word}: {c.label}
+									</Text>
+									{!c.ok && c.hint ? <Text>{c.hint}</Text> : null}
+								</Box>
+							);
+						}
+						return (
+							<Box key={c.name} flexDirection="column">
+								<Text>
+									<Text color={c.ok ? 'green' : c.required ? 'red' : 'yellow'}>
+										{c.ok ? '✓' : c.required ? '✗' : '!'}
+									</Text>{' '}
+									{c.label}
+								</Text>
+								{!c.ok && c.hint ? (
+									<Text dimColor>    {c.hint}</Text>
+								) : null}
+							</Box>
+						);
+					})
 				)}
 			</Box>
 			<Box marginTop={1}>

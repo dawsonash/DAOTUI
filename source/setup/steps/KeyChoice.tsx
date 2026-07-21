@@ -3,7 +3,7 @@ import {homedir} from 'node:os';
 import {Box, Text} from 'ink';
 import SelectInput from 'ink-select-input';
 import TextInput from 'ink-text-input';
-import Spinner from 'ink-spinner';
+import {AnnounceOnce, Working} from '../../components/a11y.js';
 import {discoverKeys} from '../../lib/ssh.js';
 
 type Props = {
@@ -59,9 +59,7 @@ export default function KeyChoice({defaultNewPath, onChoose}: Props) {
 	if (!items) {
 		return (
 			<Box borderStyle="round" padding={1}>
-				<Text>
-					<Spinner type="dots" /> Looking for existing SSH keys…
-				</Text>
+				<Working label="Looking for existing SSH keys…" />
 			</Box>
 		);
 	}
@@ -69,7 +67,9 @@ export default function KeyChoice({defaultNewPath, onChoose}: Props) {
 	if (customPath !== undefined) {
 		return (
 			<Box flexDirection="column" borderStyle="round" padding={1}>
-				<Text bold>Path to your existing private key</Text>
+				<AnnounceOnce>
+					<Text bold>Path to your existing private key</Text>
+				</AnnounceOnce>
 				<Box marginTop={1}>
 					<Text>{'> '}</Text>
 					<TextInput
@@ -88,12 +88,14 @@ export default function KeyChoice({defaultNewPath, onChoose}: Props) {
 
 	return (
 		<Box flexDirection="column" borderStyle="round" padding={1}>
-			<Text bold>Choose your SSH key</Text>
-			<Box marginTop={1}>
-				<Text dimColor>
-					Use an existing key, or have one generated for you.
-				</Text>
-			</Box>
+			<AnnounceOnce>
+				<Text bold>Choose your SSH key</Text>
+				<Box marginTop={1}>
+					<Text dimColor>
+						Use an existing key, or have one generated for you.
+					</Text>
+				</Box>
+			</AnnounceOnce>
 			<Box marginTop={1}>
 				<SelectInput items={items} onSelect={handleSelect} />
 			</Box>

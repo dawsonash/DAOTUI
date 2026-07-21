@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
-import Spinner from 'ink-spinner';
+import {AnnounceOnce, Working} from '../../components/a11y.js';
 import type {DaoConfig} from '../../config/store.js';
 import {fetchEphemeralFile} from '../../lib/ssh.js';
 import {
@@ -96,17 +96,24 @@ export default function Result({
 		</Box>
 	);
 
+	// The completion title and saved path never change across the loading →
+	// ready/unavailable states, so announce them once and let the confidence body
+	// below update on its own (see AnnounceOnce).
+	const header = (
+		<AnnounceOnce>
+			<Text bold color="green">
+				✓ Transcription complete
+			</Text>
+			{savedLine}
+		</AnnounceOnce>
+	);
+
 	if (state.status === 'loading') {
 		return (
 			<Box flexDirection="column" borderStyle="round" padding={1}>
-				<Text bold color="green">
-					✓ Transcription complete
-				</Text>
-				{savedLine}
+				{header}
 				<Box marginTop={1}>
-					<Text>
-						<Spinner type="dots" /> Analyzing word confidence…
-					</Text>
+					<Working label="Analyzing word confidence…" />
 				</Box>
 			</Box>
 		);
@@ -115,10 +122,7 @@ export default function Result({
 	if (state.status === 'unavailable') {
 		return (
 			<Box flexDirection="column" borderStyle="round" padding={1}>
-				<Text bold color="green">
-					✓ Transcription complete
-				</Text>
-				{savedLine}
+				{header}
 				<Box marginTop={1}>
 					<Text dimColor>
 						Word-confidence data wasn&apos;t available for this run, so QC review
@@ -144,10 +148,7 @@ export default function Result({
 
 	return (
 		<Box flexDirection="column" borderStyle="round" padding={1}>
-			<Text bold color="green">
-				✓ Transcription complete
-			</Text>
-			{savedLine}
+			{header}
 			<Box marginTop={1} flexDirection="column">
 				<Text>
 					Average word confidence:{' '}

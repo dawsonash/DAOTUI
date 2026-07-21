@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
-import Spinner from 'ink-spinner';
+import {AnnounceOnce, Working} from '../../components/a11y.js';
 import type {DaoConfig} from '../../config/store.js';
 import {ensureVmReachable} from '../../lib/azure.js';
 
@@ -60,12 +60,12 @@ export default function TestConnection({config, onNext}: Props) {
 
 	return (
 		<Box flexDirection="column" borderStyle="round" padding={1}>
-			<Text bold>Testing VM connection</Text>
+			<AnnounceOnce>
+				<Text bold>Testing VM connection</Text>
+			</AnnounceOnce>
 			<Box marginTop={1} flexDirection="column">
 				{status.state === 'working' ? (
-					<Text>
-						<Spinner type="dots" /> {status.detail}
-					</Text>
+					<Working label={status.detail} />
 				) : status.state === 'ok' ? (
 					<Text color="green">✓ Connected — your key is authorized.</Text>
 				) : status.state === 'unauthorized' ? (

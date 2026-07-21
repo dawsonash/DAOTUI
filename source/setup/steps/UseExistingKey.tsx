@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
-import Spinner from 'ink-spinner';
+import {AnnounceOnce, Working} from '../../components/a11y.js';
 import {validateExistingKey} from '../../lib/ssh.js';
 
 type Props = {
@@ -44,9 +44,7 @@ export default function UseExistingKey({keyPath, onNext, onBack}: Props) {
 	if (state.status === 'checking') {
 		return (
 			<Box borderStyle="round" padding={1}>
-				<Text>
-					<Spinner type="dots" /> Checking key at {keyPath}…
-				</Text>
+				<Working label={`Checking key at ${keyPath}…`} />
 			</Box>
 		);
 	}
@@ -65,9 +63,11 @@ export default function UseExistingKey({keyPath, onNext, onBack}: Props) {
 
 	return (
 		<Box flexDirection="column" borderStyle="round" padding={1}>
-			<Text bold color="green">
-				✓ Using existing key
-			</Text>
+			<AnnounceOnce>
+				<Text bold color="green">
+					✓ Using existing key
+				</Text>
+			</AnnounceOnce>
 			<Box marginTop={1} flexDirection="column">
 				<Text>
 					If this key isn&apos;t already authorized on the VM, send this public

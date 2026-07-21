@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
 import Spinner from 'ink-spinner';
+import {AnnounceOnce, useIsScreenReaderEnabled} from '../../components/a11y.js';
 import type {DaoConfig} from '../../config/store.js';
 import {startVm} from '../../lib/azure.js';
 import {downloadFile, runTranscription, uploadFile} from '../../lib/ssh.js';
@@ -39,6 +40,7 @@ export default function RunTranscription({
 	onBack,
 }: Props) {
 	const [status, setStatus] = useState<Status>({state: 'running', phase: 'vm'});
+	const screenReader = useIsScreenReaderEnabled();
 
 	function label(phase: Phase): string {
 		if (phase === 'vm') return 'Start VM';
@@ -88,12 +90,35 @@ export default function RunTranscription({
 
 	return (
 		<Box flexDirection="column" borderStyle="round" padding={1}>
-			<Text bold>Transcribing {inputName}</Text>
+			<AnnounceOnce>
+				<Text bold>Transcribing {inputName}</Text>
+			</AnnounceOnce>
 			<Box marginTop={1} flexDirection="column">
 				{PHASES.map((phase, i) => {
 					const done = i < activeIndex;
 					const failed = status.state === 'failed' && i === activeIndex;
 					const running = status.state === 'running' && i === activeIndex;
+					const detail =
+						running && status.state === 'running' && status.detail
+							? ` — ${status.detail}`
+							: '';
+					// Screen readers: convey status as a spoken word (no animated
+					// spinner to re-announce every frame, no glyph read as garbage).
+					if (screenReader) {
+						const word = done
+							? 'done'
+							: failed
+							? 'failed'
+							: running
+							? 'running'
+							: 'pending';
+						return (
+							<Text key={phase}>
+								{word}: {label(phase)}
+								{detail}
+							</Text>
+						);
+					}
 					return (
 						<Box key={phase}>
 							{done ? (
@@ -109,9 +134,7 @@ export default function RunTranscription({
 							)}
 							<Text dimColor={!done && !running && !failed}>
 								{label(phase)}
-								{running && status.state === 'running' && status.detail
-									? ` — ${status.detail}`
-									: ''}
+								{detail}
 							</Text>
 						</Box>
 					);

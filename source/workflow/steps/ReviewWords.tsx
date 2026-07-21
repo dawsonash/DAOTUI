@@ -2,8 +2,8 @@ import {useState} from 'react';
 import {writeFile} from 'node:fs/promises';
 import {basename, dirname, extname, join} from 'node:path';
 import {Box, Text, useInput} from 'ink';
-import Spinner from 'ink-spinner';
 import TextInput from 'ink-text-input';
+import {AnnounceOnce, Working} from '../../components/a11y.js';
 import type {DaoConfig} from '../../config/store.js';
 import {fetchEphemeralFile} from '../../lib/ssh.js';
 import {
@@ -114,9 +114,7 @@ export default function ReviewWords({
 	if (phase.kind === 'saving') {
 		return (
 			<Box borderStyle="round" padding={1}>
-				<Text>
-					<Spinner type="dots" /> Writing corrected transcript…
-				</Text>
+				<Working label="Writing corrected transcript…" />
 			</Box>
 		);
 	}
@@ -124,17 +122,19 @@ export default function ReviewWords({
 	if (phase.kind === 'saved') {
 		return (
 			<Box flexDirection="column" borderStyle="round" padding={1}>
-				<Text bold color="green">
-					✓ Corrected transcript written
-				</Text>
-				<Box marginTop={1} flexDirection="column">
-					<Text>
-						Applied{' '}
-						<Text bold>{phase.count}</Text>{' '}
-						{phase.count === 1 ? 'correction' : 'corrections'} to:
+				<AnnounceOnce>
+					<Text bold color="green">
+						✓ Corrected transcript written
 					</Text>
-					<Text color="cyan">{'  '}{phase.path}</Text>
-				</Box>
+					<Box marginTop={1} flexDirection="column">
+						<Text>
+							Applied{' '}
+							<Text bold>{phase.count}</Text>{' '}
+							{phase.count === 1 ? 'correction' : 'corrections'} to:
+						</Text>
+						<Text color="cyan">{'  '}{phase.path}</Text>
+					</Box>
+				</AnnounceOnce>
 				<Box marginTop={1}>
 					<Text dimColor>Press Enter to return to the menu</Text>
 				</Box>
@@ -145,7 +145,9 @@ export default function ReviewWords({
 	if (phase.kind === 'nochange') {
 		return (
 			<Box flexDirection="column" borderStyle="round" padding={1}>
-				<Text>No corrections entered — transcript left as-is.</Text>
+				<AnnounceOnce>
+					<Text>No corrections entered — transcript left as-is.</Text>
+				</AnnounceOnce>
 				<Box marginTop={1}>
 					<Text dimColor>Press Enter to return to the menu</Text>
 				</Box>
@@ -156,12 +158,14 @@ export default function ReviewWords({
 	if (phase.kind === 'error') {
 		return (
 			<Box flexDirection="column" borderStyle="round" padding={1}>
-				<Text bold color="red">
-					Could not write the corrected transcript
-				</Text>
-				<Box marginTop={1}>
-					<Text color="red">{phase.message}</Text>
-				</Box>
+				<AnnounceOnce>
+					<Text bold color="red">
+						Could not write the corrected transcript
+					</Text>
+					<Box marginTop={1}>
+						<Text color="red">{phase.message}</Text>
+					</Box>
+				</AnnounceOnce>
 				<Box marginTop={1}>
 					<Text dimColor>Press Enter to return to the menu</Text>
 				</Box>

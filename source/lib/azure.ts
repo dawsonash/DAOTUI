@@ -1,6 +1,13 @@
 import {execa} from 'execa';
 import type {DaoConfig} from '../config/store.js';
 import {probeConnection, type ConnectionProbe} from './ssh.js';
+import {
+	beginVmOp,
+	clearVmActive,
+	endVmOp,
+	isVmActive,
+	markVmActive,
+} from './vmSession.js';
 
 const SSH_POLL_INTERVAL_MS = 3000;
 const SSH_READY_TIMEOUT_MS = 5 * 60 * 1000;
@@ -63,45 +70,55 @@ export async function ensureVmReachable(
 	config: DaoConfig,
 	onStatus: (message: string) => void = () => {},
 ): Promise<ConnectionProbe> {
-	// Only try to start the VM when we actually have Azure access. A student whose
-	// admin owns the subscription won't be `az login`'d — in that case skip the
-	// start and just probe SSH (the VM is the admin's responsibility to power on).
-	if ((await isAzInstalled()) && (await isLoggedIn())) {
-		// Skip the start entirely when the VM is already up (the common case — the
-		// VM stays alive until Teardown deallocates it).
-		if (!(await isVmRunning(config))) {
-			onStatus('Starting VM…');
-			// `--no-wait` returns as soon as Azure accepts the request instead of
-			// blocking on full ARM completion; we gate on the SSH probe below
-			// instead, which is what actually matters for the upload phase.
-			await execa('az', [
-				'vm',
-				'start',
-				'--no-wait',
-				'-g',
-				config.azure.resourceGroup,
-				'-n',
-				config.azure.vmName,
-			]);
+	// Counts as an in-flight VM operation so the idle watchdog can't deallocate the
+	// VM while we're starting/probing it.
+	beginVmOp();
+	try {
+		// Only try to start the VM when we actually have Azure access.
+		if ((await isAzInstalled()) && (await isLoggedIn())) {
+			// With Azure access the VM is (or is about to be) up *for us* — mark the
+			// session active so any exit path (Quit, Ctrl+C, terminal close, idle)
+			// deallocates it. A student without `az` access can't deallocate anyway,
+			// so we leave it unmarked in that case.
+			markVmActive();
+			// Skip the start entirely when the VM is already up (the common case — the
+			// VM stays alive until Teardown deallocates it).
+			if (!(await isVmRunning(config))) {
+				onStatus('Starting VM…');
+				// `--no-wait` returns as soon as Azure accepts the request instead of
+				// blocking on full ARM completion; we gate on the SSH probe below
+				// instead, which is what actually matters for the upload phase.
+				await execa('az', [
+					'vm',
+					'start',
+					'--no-wait',
+					'-g',
+					config.azure.resourceGroup,
+					'-n',
+					config.azure.vmName,
+				]);
+			}
 		}
-	}
 
-	// A VM can report `running` before sshd is accepting connections, so poll the
-	// real SSH probe until it stops being `unreachable` (ok or a definitive
-	// key-rejection) or we time out.
-	const target = {
-		host: config.vm.host,
-		username: config.vm.username,
-		privateKeyPath: config.vm.privateKeyPath,
-	};
-	onStatus('Waiting for the VM to accept connections…');
-	const deadline = Date.now() + SSH_READY_TIMEOUT_MS;
-	let probe = await probeConnection(target);
-	while (!probe.ok && probe.reason === 'unreachable' && Date.now() < deadline) {
-		await sleep(SSH_POLL_INTERVAL_MS);
-		probe = await probeConnection(target);
+		// A VM can report `running` before sshd is accepting connections, so poll the
+		// real SSH probe until it stops being `unreachable` (ok or a definitive
+		// key-rejection) or we time out.
+		const target = {
+			host: config.vm.host,
+			username: config.vm.username,
+			privateKeyPath: config.vm.privateKeyPath,
+		};
+		onStatus('Waiting for the VM to accept connections…');
+		const deadline = Date.now() + SSH_READY_TIMEOUT_MS;
+		let probe = await probeConnection(target);
+		while (!probe.ok && probe.reason === 'unreachable' && Date.now() < deadline) {
+			await sleep(SSH_POLL_INTERVAL_MS);
+			probe = await probeConnection(target);
+		}
+		return probe;
+	} finally {
+		endVmOp();
 	}
-	return probe;
 }
 
 /**
@@ -126,14 +143,48 @@ export async function startVm(
 	throw new Error('VM did not become reachable over SSH in time.');
 }
 
-/** Deallocate the VM when a user finishes, to save cost. */
-export async function deallocateVm(config: DaoConfig): Promise<void> {
-	await execa('az', [
+/**
+ * Deallocate the VM to save cost, and clear the session-active flag so later exit
+ * paths don't redundantly deallocate. `noWait` issues `az vm deallocate --no-wait`
+ * (Azure accepts the request in ~1s and finishes teardown server-side) and detaches
+ * the child so the request still lands even if our process is being torn down — the
+ * exit paths use this; Teardown calls it blocking for its confirmed "✓ deallocated"
+ * UI.
+ */
+export async function deallocateVm(
+	config: DaoConfig,
+	opts: {noWait?: boolean} = {},
+): Promise<void> {
+	// Clear first: once we've committed to deallocating, the session is no longer
+	// holding the VM, so a concurrent exit path shouldn't fire a second deallocate.
+	clearVmActive();
+	const args = [
 		'vm',
 		'deallocate',
 		'-g',
 		config.azure.resourceGroup,
 		'-n',
 		config.azure.vmName,
-	]);
+	];
+	if (opts.noWait) {
+		args.push('--no-wait');
+		// Detach + unref so a terminal-close (SIGHUP) that kills our process group
+		// doesn't take the deallocate request down with it before Azure accepts it.
+		const child = execa('az', args, {detached: true, stdio: 'ignore'});
+		child.unref();
+		await child;
+		return;
+	}
+	await execa('az', args);
+}
+
+/**
+ * Idempotent exit-path deallocation: a no-op unless the VM is active this session,
+ * otherwise a fast `--no-wait` deallocate. Called from the single cleanup site in
+ * cli.tsx after Ink tears down, so Quit / Ctrl+C / terminal close / idle timeout all
+ * reclaim the VM without each needing their own teardown logic.
+ */
+export async function ensureVmDeallocated(config: DaoConfig): Promise<void> {
+	if (!isVmActive()) return;
+	await deallocateVm(config, {noWait: true});
 }

@@ -3,6 +3,7 @@ import {homedir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {execa} from 'execa';
 import type {DaoConfig} from '../config/store.js';
+import {beginVmOp, endVmOp} from './vmSession.js';
 
 export type ConnectionTarget = {
 	host: string;
@@ -241,17 +242,22 @@ export async function uploadFile(
 	remoteName: string,
 ): Promise<void> {
 	const {host, username, privateKeyPath, remoteUploadDir} = config.vm;
-	const result = await execa(
-		'scp',
-		[
-			...hardeningOptions(privateKeyPath),
-			localPath,
-			`${username}@${host}:${remoteUploadDir}/${remoteName}`,
-		],
-		{reject: false},
-	);
-	if (result.exitCode !== 0) {
-		throw new Error(result.stderr || `scp failed (exit ${result.exitCode})`);
+	beginVmOp();
+	try {
+		const result = await execa(
+			'scp',
+			[
+				...hardeningOptions(privateKeyPath),
+				localPath,
+				`${username}@${host}:${remoteUploadDir}/${remoteName}`,
+			],
+			{reject: false},
+		);
+		if (result.exitCode !== 0) {
+			throw new Error(result.stderr || `scp failed (exit ${result.exitCode})`);
+		}
+	} finally {
+		endVmOp();
 	}
 }
 
@@ -284,17 +290,22 @@ export async function runTranscription(
 	)} && bash ${REMOTE_CAPTION_SCRIPT} ${shellQuote(inputName)} ${shellQuote(
 		outputName,
 	)} && test -f ${shellQuote(transcriptPath)}`;
-	const result = await execa(
-		'ssh',
-		[...hardeningOptions(privateKeyPath), `${username}@${host}`, remoteCommand],
-		{reject: false},
-	);
-	if (result.exitCode !== 0) {
-		const detail = result.stderr?.trim();
-		throw new Error(
-			detail ||
-				`No transcript "${outputName}" appeared in ${remoteEphemeralDir} — test.py likely failed.`,
+	beginVmOp();
+	try {
+		const result = await execa(
+			'ssh',
+			[...hardeningOptions(privateKeyPath), `${username}@${host}`, remoteCommand],
+			{reject: false},
 		);
+		if (result.exitCode !== 0) {
+			const detail = result.stderr?.trim();
+			throw new Error(
+				detail ||
+					`No transcript "${outputName}" appeared in ${remoteEphemeralDir} — test.py likely failed.`,
+			);
+		}
+	} finally {
+		endVmOp();
 	}
 }
 
@@ -309,22 +320,27 @@ export async function fetchEphemeralFile(
 ): Promise<string> {
 	const {host, username, privateKeyPath, remoteEphemeralDir} = config.vm;
 	const remotePath = `${remoteEphemeralDir}/${name}`;
-	const result = await execa(
-		'ssh',
-		[
-			...hardeningOptions(privateKeyPath),
-			`${username}@${host}`,
-			`cat ${shellQuote(remotePath)}`,
-		],
-		{reject: false},
-	);
-	if (result.exitCode !== 0) {
-		const detail = result.stderr?.trim();
-		throw new Error(
-			detail || `Could not read ${name} from ${remoteEphemeralDir} on the VM.`,
+	beginVmOp();
+	try {
+		const result = await execa(
+			'ssh',
+			[
+				...hardeningOptions(privateKeyPath),
+				`${username}@${host}`,
+				`cat ${shellQuote(remotePath)}`,
+			],
+			{reject: false},
 		);
+		if (result.exitCode !== 0) {
+			const detail = result.stderr?.trim();
+			throw new Error(
+				detail || `Could not read ${name} from ${remoteEphemeralDir} on the VM.`,
+			);
+		}
+		return result.stdout;
+	} finally {
+		endVmOp();
 	}
-	return result.stdout;
 }
 
 /**
@@ -338,17 +354,22 @@ export async function downloadFile(
 	localPath: string,
 ): Promise<void> {
 	const {host, username, privateKeyPath, remoteEphemeralDir} = config.vm;
-	const result = await execa(
-		'scp',
-		[
-			...hardeningOptions(privateKeyPath),
-			`${username}@${host}:${remoteEphemeralDir}/${remoteName}`,
-			localPath,
-		],
-		{reject: false},
-	);
-	if (result.exitCode !== 0) {
-		throw new Error(result.stderr || `scp failed (exit ${result.exitCode})`);
+	beginVmOp();
+	try {
+		const result = await execa(
+			'scp',
+			[
+				...hardeningOptions(privateKeyPath),
+				`${username}@${host}:${remoteEphemeralDir}/${remoteName}`,
+				localPath,
+			],
+			{reject: false},
+		);
+		if (result.exitCode !== 0) {
+			throw new Error(result.stderr || `scp failed (exit ${result.exitCode})`);
+		}
+	} finally {
+		endVmOp();
 	}
 }
 
@@ -374,14 +395,19 @@ export async function cleanupRemote(
 	const remoteCommand = `rm -f ${shellQuote(transcriptPath)} ${shellQuote(
 		jsonPath,
 	)} ${shellQuote(inputPath)}`;
-	const result = await execa(
-		'ssh',
-		[...hardeningOptions(privateKeyPath), `${username}@${host}`, remoteCommand],
-		{reject: false},
-	);
-	if (result.exitCode !== 0) {
-		throw new Error(
-			result.stderr?.trim() || `Cleanup failed (exit ${result.exitCode})`,
+	beginVmOp();
+	try {
+		const result = await execa(
+			'ssh',
+			[...hardeningOptions(privateKeyPath), `${username}@${host}`, remoteCommand],
+			{reject: false},
 		);
+		if (result.exitCode !== 0) {
+			throw new Error(
+				result.stderr?.trim() || `Cleanup failed (exit ${result.exitCode})`,
+			);
+		}
+	} finally {
+		endVmOp();
 	}
 }

@@ -3,6 +3,7 @@ import {Box, Text, useApp} from 'ink';
 import SelectInput from 'ink-select-input';
 import {loadConfig} from '../config/store.js';
 import TranscribeFlow from '../workflow/TranscribeFlow.js';
+import {AnnounceOnce} from './a11y.js';
 
 type View = 'menu' | 'transcribe';
 type MenuItem = {label: string; value: string};
@@ -30,15 +31,17 @@ export default function Home() {
 
 	return (
 		<Box flexDirection="column" borderStyle="round" padding={1}>
-			<Text>
-				<Text color="green">DAOTUI</Text> ready.
-			</Text>
-			<Box marginTop={1} flexDirection="column">
-				<Text dimColor>
-					VM: {config.vm.username}@{config.vm.host}
+			<AnnounceOnce>
+				<Text>
+					<Text color="green">DAOTUI</Text> ready.
 				</Text>
-				<Text dimColor>Key: {config.vm.privateKeyPath}</Text>
-			</Box>
+				<Box marginTop={1} flexDirection="column">
+					<Text dimColor>
+						VM: {config.vm.username}@{config.vm.host}
+					</Text>
+					<Text dimColor>Key: {config.vm.privateKeyPath}</Text>
+				</Box>
+			</AnnounceOnce>
 			<Box marginTop={1}>
 				<SelectInput items={items} onSelect={handleSelect} />
 			</Box>

@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
-import Spinner from 'ink-spinner';
+import {AnnounceOnce, Working} from '../../components/a11y.js';
 import {generateKey, readPublicKey} from '../../lib/ssh.js';
 
 type Props = {
@@ -43,9 +43,7 @@ export default function GenerateKey({keyPath, onNext}: Props) {
 	if (state.status === 'working') {
 		return (
 			<Box borderStyle="round" padding={1}>
-				<Text>
-					<Spinner type="dots" /> Generating SSH key…
-				</Text>
+				<Working label="Generating SSH key…" />
 			</Box>
 		);
 	}
@@ -61,9 +59,11 @@ export default function GenerateKey({keyPath, onNext}: Props) {
 
 	return (
 		<Box flexDirection="column" borderStyle="round" padding={1}>
-			<Text bold color="green">
-				✓ SSH key created
-			</Text>
+			<AnnounceOnce>
+				<Text bold color="green">
+					✓ SSH key created
+				</Text>
+			</AnnounceOnce>
 			<Box marginTop={1} flexDirection="column">
 				<Text>Send this public key to your admin to authorize VM access:</Text>
 				<Box marginTop={1} borderStyle="single" paddingX={1}>

@@ -3,6 +3,13 @@ import Conf from 'conf';
 
 export type DaoConfig = {
 	setupComplete: boolean;
+	// Whether the user has been asked the screen-reader question at least once.
+	// Separate from `setupComplete` so existing installs (upgrading into this
+	// feature) still get asked once, even though their wizard already ran.
+	screenReaderAsked: boolean;
+	// Persisted answer: skip the bordered TUI in favor of Ink's screen-reader
+	// output on every future launch, without needing --screen-reader each time.
+	screenReaderMode: boolean;
 	vm: {
 		host: string;
 		username: string;
@@ -30,6 +37,8 @@ function buildDefaults(): DaoConfig {
 	// key path from Conf's own resolved path lazily in defaultPrivateKeyPath().
 	return {
 		setupComplete: false,
+		screenReaderAsked: false,
+		screenReaderMode: false,
 		vm: {
 			// Single fixed VM; the IP does not rotate, so it's hardcoded rather
 			// than prompted during setup.

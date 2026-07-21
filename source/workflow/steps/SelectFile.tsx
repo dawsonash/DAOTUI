@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 import {readdir} from 'node:fs/promises';
 import {Box, Text, useInput} from 'ink';
 import TextInput from 'ink-text-input';
-import Spinner from 'ink-spinner';
+import {AnnounceOnce, Working} from '../../components/a11y.js';
 import {validateLocalFile} from '../../lib/ssh.js';
 
 type Props = {
@@ -134,16 +134,16 @@ export default function SelectFile({onNext, onCancel}: Props) {
 	if (state.status === 'checking') {
 		return (
 			<Box borderStyle="round" padding={1}>
-				<Text>
-					<Spinner type="dots" /> Checking file…
-				</Text>
+				<Working label="Checking file…" />
 			</Box>
 		);
 	}
 
 	return (
 		<Box flexDirection="column" borderStyle="round" padding={1}>
-			<Text bold>Select a file to transcribe</Text>
+			<AnnounceOnce>
+				<Text bold>Select a file to transcribe</Text>
+			</AnnounceOnce>
 			<Box marginTop={1}>
 				<Text>{'> '}</Text>
 				<TextInput
@@ -154,7 +154,10 @@ export default function SelectFile({onNext, onCancel}: Props) {
 				/>
 			</Box>
 			{suggestions.length > 0 ? (
-				<Box marginTop={1} flexDirection="column">
+				// Sighted-only autocomplete hints: they repaint on every keystroke, and
+				// Tab-complete already works without reading them, so re-announcing the
+				// whole list on each character would just be noise for a screen reader.
+				<Box marginTop={1} flexDirection="column" aria-hidden>
 					{suggestions.map(s => (
 						<Text key={s.full} color={s.isDir ? 'blue' : undefined} dimColor>
 							{s.name}
